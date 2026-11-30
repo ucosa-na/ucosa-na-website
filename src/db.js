@@ -394,6 +394,27 @@ pool.query(`
   `)
 ).then(() =>
   pool.query(`
+    CREATE TABLE IF NOT EXISTS ugbeka_staff_christmas_bonus (
+      id              SERIAL PRIMARY KEY,
+      user_id         INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      member_name     TEXT NOT NULL,
+      amt_pledged     NUMERIC(14,2) NOT NULL DEFAULT 0,
+      amt_redeemed    NUMERIC(14,2) NOT NULL DEFAULT 0,
+      date_redeemed   DATE DEFAULT NULL,
+      status          TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','partial','paid')),
+      notes           TEXT DEFAULT NULL,
+      recorded_by     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at      TIMESTAMPTZ DEFAULT NOW(),
+      updated_at      TIMESTAMPTZ DEFAULT NOW()
+    );
+  `)
+).then(() =>
+  pool.query(`
+    ALTER TABLE ugbeka_staff_christmas_bonus DROP CONSTRAINT IF EXISTS ugbeka_staff_christmas_bonus_status_check;
+    ALTER TABLE ugbeka_staff_christmas_bonus ADD CONSTRAINT ugbeka_staff_christmas_bonus_status_check CHECK (status IN ('pending','partial','paid'));
+  `)
+).then(() =>
+  pool.query(`
     CREATE TABLE IF NOT EXISTS former_members (
       id          SERIAL PRIMARY KEY,
       full_name   TEXT NOT NULL,

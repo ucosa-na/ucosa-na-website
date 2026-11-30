@@ -3959,4 +3959,200 @@ router.delete('/computer-teacher-salary/:id', finOrAdmin, async (req, res) => {
   }
 });
 
+// ── Ugbeka Staff Christmas Bonus ─────────────────────────────────────────────
+
+async function sendChristmasBonusPledgeNotification(userId, amtPledged, recordId) {
+  if (!userId) return;
+  const { rows: member } = await pool.query('SELECT full_name, email, phone FROM users WHERE id=$1', [userId]);
+  if (!member.length) return;
+  const { full_name, email, phone } = member[0];
+  const normalizedPhone = phone ? normalizePhone(phone) : null;
+  const amountNaira = parseFloat(amtPledged);
+
+  if (email) {
+    sendEmail({
+      to: email,
+      subject: 'Thank You for Your Pledge — Ugbeka Staff Christmas Bonus — UCOSA-NA',
+      html: `
+        <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#333;">
+          <div style="background:#1a1a2e;padding:28px 32px;border-radius:10px 10px 0 0;text-align:center;">
+            <img src="https://ucosa-na.org/logo.jpg" alt="UCOSA-NA Logo" style="width:80px;height:80px;border-radius:50%;border:3px solid #c8a96e;display:block;margin:0 auto 10px">
+            <div style="color:#c8a96e;font-size:0.85em;letter-spacing:2px;text-transform:uppercase">UCOSA North America</div>
+            <h1 style="color:#fff;margin:8px 0 0;font-size:22px;">Pledge Received — Thank You!</h1>
+          </div>
+          <div style="background:#f9f9f9;padding:28px 32px;border-radius:0 0 10px 10px;">
+            <p>Dear <strong>${full_name}</strong>,</p>
+            <p>Thank you for your generous pledge toward the <strong>Ugbeka Staff Christmas Bonus</strong>. Your pledge of <strong>&#8358;${amountNaira.toLocaleString('en-NG', { minimumFractionDigits: 2 })}</strong> has been recorded.</p>
+            <p>We kindly remind you to redeem your pledge using any of the payment options below:</p>
+            <table style="width:100%;border-collapse:collapse;margin:16px 0;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+              <thead><tr style="background:#1a1a2e;color:#fff;">
+                <th style="padding:10px 12px;text-align:left;">Payment Method</th>
+                <th style="padding:10px 12px;text-align:left;">Details</th>
+              </tr></thead>
+              <tbody>
+                <tr style="border-bottom:1px solid #eee;">
+                  <td style="padding:10px 12px;font-weight:700;">&#8358; Naira Transfer</td>
+                  <td style="padding:10px 12px;">
+                    <strong>Account Name:</strong> Osatohanmwen Gloria Obakpolor Sule<br>
+                    <strong>Bank:</strong> Sterling Bank<br>
+                    <strong>Account No:</strong> 0027219075
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding:10px 12px;font-weight:700;">$ Dollar (Zelle)</td>
+                  <td style="padding:10px 12px;">
+                    <strong>Zelle to:</strong> osatosule@yahoo.com
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <p style="font-size:13px;color:#555;background:#fff8e1;border-left:4px solid #f59e0b;padding:10px 14px;border-radius:4px;">&#128204; Note: This voluntary donation goes directly to <strong>Deaconess Osato Sule</strong>'s account, separate from the UCOSA account.</p>
+            <p style="margin-top:20px;">Thank you for your continued support of Ugbeka College staff.</p>
+            <p style="color:#888;font-size:13px;">— UCOSA-North America</p>
+          </div>
+        </div>`,
+    }).catch(err => log.error(`Christmas bonus pledge email failed for ${email}: ${err.message}`));
+  }
+
+  if (normalizedPhone) {
+    sendSMS(normalizedPhone,
+      `Dear ${full_name}, thank you for your pledge of NGN ${amountNaira.toLocaleString('en-NG')} toward the Ugbeka Staff Christmas Bonus. To redeem: Naira transfer to Osatohanmwen Gloria Obakpolor Sule, Sterling Bank, Acct: 0027219075. Dollar (Zelle): osatosule@yahoo.com — UCOSA-NA`
+    ).catch(err => log.error(`Christmas bonus pledge SMS failed for ${normalizedPhone}: ${err.message}`));
+  }
+
+  log.info(`Christmas bonus pledge notification sent to ${full_name} (${email}) for record ${recordId}`);
+}
+
+async function sendChristmasBonusReceipt(userId, amtRedeemed, amtPledged, recordId) {
+  if (!userId) return;
+  const { rows: member } = await pool.query('SELECT full_name, email, phone FROM users WHERE id=$1', [userId]);
+  if (!member.length) return;
+  const { full_name, email, phone } = member[0];
+  const normalizedPhone = phone ? normalizePhone(phone) : null;
+  const ref = `XMAS-${recordId}-${Date.now()}`;
+  const amountNaira = parseFloat(amtRedeemed || amtPledged);
+
+  if (email) {
+    sendEmail({
+      to: email,
+      subject: 'Payment Receipt — Ugbeka Staff Christmas Bonus Contribution — UCOSA-NA',
+      html: `
+        <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#333;">
+          <div style="background:#1a1a2e;padding:28px 32px;border-radius:10px 10px 0 0;text-align:center;">
+            <img src="https://ucosa-na.org/logo.jpg" alt="UCOSA-NA Logo" style="width:80px;height:80px;border-radius:50%;border:3px solid #c8a96e;display:block;margin:0 auto 10px">
+            <div style="color:#c8a96e;font-size:0.85em;letter-spacing:2px;text-transform:uppercase">UCOSA North America</div>
+            <h1 style="color:#fff;margin:8px 0 0;font-size:22px;">Payment Receipt</h1>
+          </div>
+          <div style="background:#f9f9f9;padding:28px 32px;border-radius:0 0 10px 10px;">
+            <p>Dear <strong>${full_name}</strong>,</p>
+            <p>Your contribution toward the <strong>Ugbeka Staff Christmas Bonus</strong> has been received and marked as <strong>Paid</strong>. Here is your receipt:</p>
+            <table style="width:100%;border-collapse:collapse;margin:16px 0;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+              <thead><tr style="background:#1a1a2e;color:#fff;">
+                <th style="padding:10px 12px;text-align:left;">Description</th>
+                <th style="padding:10px 12px;text-align:left;">Amount</th>
+              </tr></thead>
+              <tbody>
+                <tr><td style="padding:6px 12px;">Ugbeka Staff Christmas Bonus Contribution</td><td style="padding:6px 12px;font-weight:700;color:#1b5e20;">&#8358;${amountNaira.toLocaleString('en-NG', { minimumFractionDigits: 2 })}</td></tr>
+              </tbody>
+              <tfoot><tr style="border-top:2px solid #eee;">
+                <td style="padding:10px 12px;font-weight:700;">Total</td>
+                <td style="padding:10px 12px;font-weight:700;color:#1b5e20;">&#8358;${amountNaira.toLocaleString('en-NG', { minimumFractionDigits: 2 })}</td>
+              </tr></tfoot>
+            </table>
+            <p style="font-size:13px;color:#888;">Reference: ${ref}</p>
+            <p style="font-size:13px;color:#888;">Date: ${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
+            <p style="font-size:13px;color:#555;background:#fff8e1;border-left:4px solid #f59e0b;padding:10px 14px;border-radius:4px;">Note: This voluntary donation is sent directly to <strong>Deaconess Osato Sule</strong>'s account, separate from the UCOSA account.</p>
+            <p style="margin-top:20px;">Thank you for your generous support of Ugbeka College staff.</p>
+            <p style="color:#888;font-size:13px;">— UCOSA-North America</p>
+          </div>
+        </div>`,
+    }).catch(err => log.error(`Christmas bonus receipt email failed for ${email}: ${err.message}`));
+  }
+
+  if (normalizedPhone) {
+    sendSMS(normalizedPhone,
+      `Dear ${full_name}, your Ugbeka Staff Christmas Bonus contribution of NGN ${amountNaira.toLocaleString('en-NG')} has been received and marked as Paid. Ref: ${ref}. Thank you — UCOSA-NA`
+    ).catch(err => log.error(`Christmas bonus receipt SMS failed for ${normalizedPhone}: ${err.message}`));
+  }
+
+  log.info(`Christmas bonus receipt sent to ${full_name} (${email}) for record ${recordId}`);
+}
+
+router.get('/ugbeka-staff-christmas-bonus', finOrAdmin, async (req, res) => {
+  try {
+    const { rows } = await pool.query(`
+      SELECT cb.id, cb.user_id, cb.member_name, cb.amt_pledged, cb.amt_redeemed,
+             cb.date_redeemed, cb.status, cb.notes, cb.created_at,
+             rb.full_name AS recorded_by_name
+      FROM ugbeka_staff_christmas_bonus cb
+      LEFT JOIN users rb ON rb.id = cb.recorded_by
+      ORDER BY cb.created_at DESC
+    `);
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/ugbeka-staff-christmas-bonus', finOrAdmin, async (req, res) => {
+  const { userId, memberName, amtPledged, amtRedeemed, dateRedeemed, status, notes } = req.body;
+  if (!memberName || amtPledged === undefined) {
+    return res.status(400).json({ error: 'Member and pledged amount are required.' });
+  }
+  try {
+    const { rows } = await pool.query(
+      `INSERT INTO ugbeka_staff_christmas_bonus (user_id, member_name, amt_pledged, amt_redeemed, date_redeemed, status, notes, recorded_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+      [userId || null, memberName, parseFloat(amtPledged), parseFloat(amtRedeemed || 0), dateRedeemed || null, status || 'pending', notes || null, req.user.id]
+    );
+    const newId = rows[0].id;
+    if (status === 'paid' && userId) {
+      sendChristmasBonusReceipt(userId, amtRedeemed, amtPledged, newId).catch(err => log.error(`Christmas bonus receipt error: ${err.message}`));
+    } else if ((status === 'pending' || status === 'partial') && userId) {
+      sendChristmasBonusPledgeNotification(userId, amtPledged, newId).catch(err => log.error(`Christmas bonus pledge notification error: ${err.message}`));
+    }
+    res.json({ ok: true, id: newId });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.put('/ugbeka-staff-christmas-bonus/:id', finOrAdmin, async (req, res) => {
+  const { userId, memberName, amtPledged, amtRedeemed, dateRedeemed, status, notes } = req.body;
+  if (!memberName || amtPledged === undefined) {
+    return res.status(400).json({ error: 'Member and pledged amount are required.' });
+  }
+  try {
+    const { rows: prev } = await pool.query('SELECT status FROM ugbeka_staff_christmas_bonus WHERE id=$1', [req.params.id]);
+    if (!prev.length) return res.status(404).json({ error: 'Record not found.' });
+    const prevStatus = prev[0].status;
+
+    const { rowCount } = await pool.query(
+      `UPDATE ugbeka_staff_christmas_bonus
+       SET user_id=$1, member_name=$2, amt_pledged=$3, amt_redeemed=$4, date_redeemed=$5, status=$6, notes=$7, updated_at=NOW()
+       WHERE id=$8`,
+      [userId || null, memberName, parseFloat(amtPledged), parseFloat(amtRedeemed || 0), dateRedeemed || null, status || 'pending', notes || null, req.params.id]
+    );
+    if (!rowCount) return res.status(404).json({ error: 'Record not found.' });
+
+    if (status === 'paid' && prevStatus !== 'paid' && userId) {
+      sendChristmasBonusReceipt(userId, amtRedeemed, amtPledged, req.params.id).catch(err => log.error(`Christmas bonus receipt error: ${err.message}`));
+    }
+
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.delete('/ugbeka-staff-christmas-bonus/:id', finOrAdmin, async (req, res) => {
+  try {
+    const { rowCount } = await pool.query('DELETE FROM ugbeka_staff_christmas_bonus WHERE id=$1', [req.params.id]);
+    if (!rowCount) return res.status(404).json({ error: 'Record not found.' });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 module.exports = router;

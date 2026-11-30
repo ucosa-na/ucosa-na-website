@@ -756,6 +756,7 @@
           <a href="#levyRecordsSection">Special Levy</a>
           <a href="#devLevySection">Development Levy</a>
           <a href="#computerTeacherSalary">Computer Teacher Salary</a>
+          <a href="#ugbekaStaffChristmasBonus">Staff Christmas Bonus</a>
         </div>
       </div>
 
@@ -2685,6 +2686,80 @@
         </div>
       </section>
 
+      <!-- UGBEKA STAFF CHRISTMAS BONUS -->
+      <section id="ugbekaStaffChristmasBonus" class="fin-section">
+        <h2>&#127876; Ugbeka Staff Christmas Bonus</h2>
+        <p style="color:#555;font-size:15px;margin-bottom:8px;">Track member pledges toward the Ugbeka staff Christmas bonus.</p>
+        <p style="color:#7d4e00;font-size:14px;background:#fff8e1;border:1px solid #f59e0b;border-radius:8px;padding:10px 14px;margin-bottom:20px;">&#128204; <strong>Note:</strong> This voluntary donation from members is sent directly to Deaconess Osato Sule Account separate from the UCOSA account.<br><br>&#127988; Send Naira payment to: <strong>Osatohanmwen Gloria Obakpolor Sule &mdash; Sterling Bank &mdash; 0027219075</strong><br>&#128178; Dollar equivalent should be Zelle to: <strong>osatosule@yahoo.com</strong></p>
+
+        <div id="xmasBonusError"   class="msg error"></div>
+        <div id="xmasBonusSuccess" class="msg success"></div>
+
+        <!-- ADD RECORD FORM -->
+        <div class="form-row" style="flex-wrap:wrap;gap:12px;margin-bottom:8px;">
+          <div class="form-group" style="min-width:200px;flex:2;">
+            <label for="xmasMember">Member <span style="color:#e63946;">*</span></label>
+            <select id="xmasMember"><option value="">— Choose member —</option></select>
+          </div>
+          <div class="form-group" style="max-width:180px;">
+            <label for="xmasAmtPledged">Amt-Pledged (&#8358;) <span style="color:#e63946;">*</span></label>
+            <input type="number" id="xmasAmtPledged" placeholder="0.00" min="0" step="0.01" />
+          </div>
+          <div class="form-group" style="max-width:180px;">
+            <label for="xmasAmtRedeemed">Redeemed (&#8358;)</label>
+            <input type="number" id="xmasAmtRedeemed" placeholder="0.00" min="0" step="0.01" />
+          </div>
+          <div class="form-group" style="max-width:160px;">
+            <label for="xmasDateRedeemed">Date Redeemed</label>
+            <input type="date" id="xmasDateRedeemed" />
+          </div>
+          <div class="form-group" style="max-width:140px;">
+            <label for="xmasStatus">Status</label>
+            <select id="xmasStatus">
+              <option value="pending">Pending</option>
+              <option value="partial">Partial</option>
+              <option value="paid">Paid</option>
+            </select>
+          </div>
+          <div class="form-group" style="flex:2;min-width:180px;">
+            <label for="xmasNotes">Notes</label>
+            <input type="text" id="xmasNotes" placeholder="Optional notes" />
+          </div>
+        </div>
+        <div style="margin-bottom:24px;">
+          <button class="btn-primary" id="xmasSaveBtn" onclick="saveXmasBonus()">Add Record</button>
+        </div>
+
+        <!-- FILTER -->
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap;">
+          <input type="text" id="xmasSearch" oninput="applyXmasFilter()" placeholder="Search member…" style="padding:6px 12px;border:1.5px solid #dde3f0;border-radius:8px;font-size:15px;min-width:200px;" />
+          <button onclick="downloadXmasCSV()" style="background:#1a1a2e;color:white;border:none;border-radius:8px;padding:7px 14px;font-size:14px;font-weight:600;cursor:pointer;">&#11015; Download CSV</button>
+          <button onclick="copyXmasWhatsApp()" style="background:#25d366;color:white;border:none;border-radius:8px;padding:7px 14px;font-size:14px;font-weight:600;cursor:pointer;">&#128205; WhatsApp</button>
+          <span id="xmasCountLabel" style="font-size:14px;color:#888;"></span>
+        </div>
+
+        <div class="table-wrap">
+          <table class="fin-table" id="xmasTable">
+            <thead>
+              <tr>
+                <th>Member</th>
+                <th>Amt-Pledged (&#8358;)</th>
+                <th>Redeemed (&#8358;)</th>
+                <th>Date Redeemed</th>
+                <th>Status</th>
+                <th>Notes</th>
+                <th>Recorded By</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="xmasTbody">
+              <tr><td colspan="8" style="text-align:center;color:#aaa;font-style:italic;padding:20px;">Loading…</td></tr>
+            </tbody>
+            <tfoot id="xmasTfoot"></tfoot>
+          </table>
+        </div>
+      </section>
+
     </main>
   </div>
 
@@ -2825,6 +2900,51 @@
       <div class="modal-actions">
         <button class="btn-primary" onclick="saveCtsEdit()">Save Changes</button>
         <button class="btn-secondary" onclick="closeCtsEdit()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- UGBEKA STAFF CHRISTMAS BONUS EDIT MODAL -->
+  <div class="modal-overlay" id="xmasEditModal">
+    <div class="modal-box">
+      <h3>Edit Christmas Bonus Record</h3>
+      <div id="xmasEditError"   class="msg error"></div>
+      <div id="xmasEditSuccess" class="msg success"></div>
+      <input type="hidden" id="xmasEditId" />
+      <div class="form-row" style="flex-wrap:wrap;gap:12px;">
+        <div class="form-group" style="min-width:200px;flex:2;">
+          <label for="xmasEditMember">Member</label>
+          <select id="xmasEditMember"></select>
+        </div>
+        <div class="form-group" style="max-width:180px;">
+          <label for="xmasEditAmtPledged">Amt-Pledged (&#8358;)</label>
+          <input type="number" id="xmasEditAmtPledged" min="0" step="0.01" />
+        </div>
+        <div class="form-group" style="max-width:180px;">
+          <label for="xmasEditAmtRedeemed">Redeemed (&#8358;)</label>
+          <input type="number" id="xmasEditAmtRedeemed" min="0" step="0.01" />
+        </div>
+        <div class="form-group" style="max-width:160px;">
+          <label for="xmasEditDateRedeemed">Date Redeemed</label>
+          <input type="date" id="xmasEditDateRedeemed" />
+        </div>
+        <div class="form-group" style="max-width:140px;">
+          <label for="xmasEditStatus">Status</label>
+          <select id="xmasEditStatus">
+            <option value="pending">Pending</option>
+            <option value="partial">Partial</option>
+            <option value="paid">Paid</option>
+          </select>
+        </div>
+        <div class="form-group" style="flex:2;min-width:180px;">
+          <label for="xmasEditNotes">Notes</label>
+          <input type="text" id="xmasEditNotes" placeholder="Optional notes" />
+        </div>
+      </div>
+      <p style="font-size:13px;color:#7d4e00;background:#fff8e1;border:1px solid #f59e0b;border-radius:6px;padding:8px 12px;margin-top:12px;">&#128276; Setting status to <strong>Paid</strong> will automatically send an email &amp; SMS receipt to the member.</p>
+      <div class="modal-actions">
+        <button class="btn-primary" onclick="saveXmasEdit()">Save Changes</button>
+        <button class="btn-secondary" onclick="closeXmasEdit()">Cancel</button>
       </div>
     </div>
   </div>
@@ -3000,7 +3120,7 @@
 
       // Section visibility
       const secSections      = ['createMember', 'bulkImport', 'membersList', 'unactivatedSection', 'meetingInvite', 'executivesSection', 'execMeetingInvite', 'meetingNotes', 'logViewer'];
-      const finSections      = ['annualDues', 'endowmentFund', 'expenseRecords', 'donationsSection', 'specialLeviesSection', 'levyRecordsSection', 'devLevySection', 'computerTeacherSalary'];
+      const finSections      = ['annualDues', 'endowmentFund', 'expenseRecords', 'donationsSection', 'specialLeviesSection', 'levyRecordsSection', 'devLevySection', 'computerTeacherSalary', 'ugbekaStaffChristmasBonus'];
       const adminSections    = ['statsRow', 'testEmail', 'testSms', 'testFundNotifications', 'testCtsPledgeReminder', 'enrollmentNotify', 'siteMaintenance', 'auditLog', 'birthdaySection', 'emailFailuresSection'];
       const proAdminSections = ['fundApplicationsSection'];
       const finFundSections  = ['fundApplicationsSection'];
@@ -4855,6 +4975,10 @@
       if (ctsMemberEl) ctsMemberEl.innerHTML = opts;
       const ctsEditMemberEl = document.getElementById('ctsEditMember');
       if (ctsEditMemberEl) ctsEditMemberEl.innerHTML = opts;
+      const xmasMemberEl = document.getElementById('xmasMember');
+      if (xmasMemberEl) xmasMemberEl.innerHTML = opts;
+      const xmasEditMemberEl = document.getElementById('xmasEditMember');
+      if (xmasEditMemberEl) xmasEditMemberEl.innerHTML = opts;
     }
 
     // ── ANNUAL DUES ───────────────────────────────────────────────────────────
@@ -5874,6 +5998,7 @@
         loadLevyRecords();
         loadDevLevies();
         loadCtsSalary();
+        loadChristmasBonus();
       }
 
       if (['admin', 'security-role'].includes(user.role)) {
@@ -7048,6 +7173,220 @@
         sucEl.style.display = 'block';
         loadCtsSalary();
         setTimeout(() => { closeCtsEdit(); }, 1800);
+      } catch (err) {
+        errEl.textContent = 'Network error.'; errEl.style.display = 'block';
+      }
+    }
+    // ── Ugbeka Staff Christmas Bonus ──────────────────────────────────────────
+    let _allXmasBonus = [];
+
+    function downloadXmasCSV() {
+      const search = (document.getElementById('xmasSearch')?.value || '').toLowerCase();
+      const rows = _allXmasBonus.filter(r => !search || (r.member_name || '').toLowerCase().includes(search));
+      if (!rows.length) { alert('No records to download.'); return; }
+      const headers = ['Member','Amt-Pledged (NGN)','Redeemed (NGN)','Date Redeemed','Status','Notes','Recorded By'];
+      const lines = [
+        headers.join(','),
+        ...rows.map(r => [
+          `"${(r.member_name || '').replace(/"/g,'""')}"`,
+          parseFloat(r.amt_pledged).toFixed(2),
+          parseFloat(r.amt_redeemed).toFixed(2),
+          r.date_redeemed ? new Date(r.date_redeemed).toLocaleDateString('en-US',{year:'numeric',month:'short',day:'numeric'}) : '',
+          r.status,
+          `"${(r.notes || '').replace(/"/g,'""')}"`,
+          `"${(r.recorded_by_name || '').replace(/"/g,'""')}"`,
+        ].join(','))
+      ];
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `ucosa-staff-christmas-bonus-${new Date().toISOString().slice(0,10)}.csv`;
+      a.click();
+    }
+
+    function copyXmasWhatsApp() {
+      const search = (document.getElementById('xmasSearch')?.value || '').toLowerCase();
+      const rows = _allXmasBonus.filter(r => !search || (r.member_name || '').toLowerCase().includes(search));
+      if (!rows.length) { alert('No records to copy.'); return; }
+      const totalPledged  = rows.reduce((s, r) => s + parseFloat(r.amt_pledged  || 0), 0);
+      const totalRedeemed = rows.reduce((s, r) => s + parseFloat(r.amt_redeemed || 0), 0);
+      const lines = [
+        `*UCOSA-NA — Ugbeka Staff Christmas Bonus*`,
+        `*Date:* ${new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'})}`,
+        ``,
+        ...rows.map((r, i) => `${i+1}. ${r.member_name} | Pledged: \u20A6${parseFloat(r.amt_pledged).toLocaleString('en-NG',{minimumFractionDigits:2})} | Redeemed: \u20A6${parseFloat(r.amt_redeemed).toLocaleString('en-NG',{minimumFractionDigits:2})} | ${r.status.charAt(0).toUpperCase()+r.status.slice(1)}`),
+        ``,
+        `*Total Pledged: \u20A6${totalPledged.toLocaleString('en-NG',{minimumFractionDigits:2})}*`,
+        `*Total Redeemed: \u20A6${totalRedeemed.toLocaleString('en-NG',{minimumFractionDigits:2})}*`,
+        `*(${rows.length} record${rows.length !== 1 ? 's' : ''})*`,
+      ];
+      navigator.clipboard.writeText(lines.join('\n'))
+        .then(() => alert('Copied! Paste directly into WhatsApp.'))
+        .catch(() => alert('Copy failed — please try again.'));
+    }
+
+    async function loadChristmasBonus() {
+      const tbody = document.getElementById('xmasTbody');
+      if (tbody) tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#aaa;font-style:italic;padding:20px;">Loading…</td></tr>';
+      try {
+        const res  = await fetch('/api/admin/ugbeka-staff-christmas-bonus', { headers: { 'Authorization': 'Bearer ' + getToken() } });
+        const data = await res.json();
+        if (!res.ok) {
+          document.getElementById('xmasBonusError').textContent = data.error || 'Error loading records.';
+          document.getElementById('xmasBonusError').style.display = 'block';
+          return;
+        }
+        _allXmasBonus = data;
+        applyXmasFilter();
+      } catch (err) {
+        document.getElementById('xmasBonusError').textContent = 'Failed to load records.';
+        document.getElementById('xmasBonusError').style.display = 'block';
+      }
+    }
+
+    function applyXmasFilter() {
+      const search   = (document.getElementById('xmasSearch')?.value || '').toLowerCase();
+      const filtered = _allXmasBonus.filter(r => !search || (r.member_name || '').toLowerCase().includes(search));
+      const tbody    = document.getElementById('xmasTbody');
+      const tfoot    = document.getElementById('xmasTfoot');
+      document.getElementById('xmasCountLabel').textContent = `${filtered.length} record${filtered.length !== 1 ? 's' : ''}`;
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#aaa;font-style:italic;padding:20px;">No records found.</td></tr>';
+        tfoot.innerHTML = '';
+        return;
+      }
+      const badge = s => ({ pending: '#f59e0b', partial: '#3b82f6', paid: '#22c55e' }[s] || '#aaa');
+      window._xmasRecordMap = {};
+      filtered.forEach(r => { window._xmasRecordMap[r.id] = r; });
+      tbody.innerHTML = filtered.map(r => `
+        <tr>
+          <td><strong>${escapeHtml(r.member_name)}</strong></td>
+          <td style="font-weight:700;">&#8358;${parseFloat(r.amt_pledged).toLocaleString('en-NG', { minimumFractionDigits: 2 })}</td>
+          <td style="color:#2e7d32;font-weight:700;">&#8358;${parseFloat(r.amt_redeemed).toLocaleString('en-NG', { minimumFractionDigits: 2 })}</td>
+          <td>${r.date_redeemed ? new Date(r.date_redeemed).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '—'}</td>
+          <td><span style="background:${badge(r.status)};color:#fff;border-radius:12px;padding:2px 10px;font-size:13px;font-weight:600;">${r.status.charAt(0).toUpperCase() + r.status.slice(1)}</span></td>
+          <td>${r.notes ? escapeHtml(r.notes) : '—'}</td>
+          <td style="font-size:13px;color:#777;">${r.recorded_by_name ? escapeHtml(r.recorded_by_name) : '—'}</td>
+          <td style="display:flex;gap:6px;">
+            <button class="btn-sm" style="background:#c8a96e;color:white;" onclick="openXmasEdit(${r.id})">Edit</button>
+            <button class="btn-sm btn-danger" onclick="deleteXmasBonus(${r.id})">Delete</button>
+          </td>
+        </tr>`).join('');
+      const totalPledged  = filtered.reduce((s, r) => s + parseFloat(r.amt_pledged  || 0), 0);
+      const totalRedeemed = filtered.reduce((s, r) => s + parseFloat(r.amt_redeemed || 0), 0);
+      tfoot.innerHTML = `
+        <tr style="font-weight:700;background:#f4f0ea;">
+          <td>Total (${filtered.length} record${filtered.length !== 1 ? 's' : ''})</td>
+          <td>&#8358;${totalPledged.toLocaleString('en-NG', { minimumFractionDigits: 2 })}</td>
+          <td style="color:#2e7d32;">&#8358;${totalRedeemed.toLocaleString('en-NG', { minimumFractionDigits: 2 })}</td>
+          <td colspan="5"></td>
+        </tr>`;
+    }
+
+    async function saveXmasBonus() {
+      const errEl = document.getElementById('xmasBonusError');
+      const sucEl = document.getElementById('xmasBonusSuccess');
+      errEl.style.display = 'none'; sucEl.style.display = 'none';
+
+      const sel          = document.getElementById('xmasMember');
+      const userId       = sel.value ? parseInt(sel.value) : null;
+      const memberName   = sel.value ? sel.options[sel.selectedIndex].textContent.trim() : '';
+      const amtPledged   = document.getElementById('xmasAmtPledged').value;
+      const amtRedeemed  = document.getElementById('xmasAmtRedeemed').value;
+      const dateRedeemed = document.getElementById('xmasDateRedeemed').value;
+      const status       = document.getElementById('xmasStatus').value;
+      const notes        = document.getElementById('xmasNotes').value.trim();
+
+      if (!userId || !amtPledged) {
+        errEl.textContent = 'Member and pledged amount are required.'; errEl.style.display = 'block'; return;
+      }
+
+      const btn = document.getElementById('xmasSaveBtn');
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/admin/ugbeka-staff-christmas-bonus', {
+          method: 'POST',
+          headers: { 'Authorization': 'Bearer ' + getToken(), 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId, memberName, amtPledged: parseFloat(amtPledged), amtRedeemed: parseFloat(amtRedeemed || 0), dateRedeemed: dateRedeemed || null, status, notes: notes || null }),
+        });
+        const data = await res.json();
+        if (!res.ok) { errEl.textContent = data.error || 'Save failed.'; errEl.style.display = 'block'; return; }
+        sucEl.textContent = 'Record added successfully.'; sucEl.style.display = 'block';
+        ['xmasAmtPledged', 'xmasAmtRedeemed', 'xmasDateRedeemed', 'xmasNotes'].forEach(id => { document.getElementById(id).value = ''; });
+        document.getElementById('xmasMember').value = '';
+        document.getElementById('xmasStatus').value = 'pending';
+        loadChristmasBonus();
+        setTimeout(() => { sucEl.style.display = 'none'; }, 3000);
+      } catch (err) {
+        errEl.textContent = 'Network error.'; errEl.style.display = 'block';
+      } finally { btn.disabled = false; }
+    }
+
+    async function deleteXmasBonus(id) {
+      if (!confirm('Delete this Christmas bonus record? This cannot be undone.')) return;
+      const errEl = document.getElementById('xmasBonusError');
+      errEl.style.display = 'none';
+      try {
+        const res = await fetch(`/api/admin/ugbeka-staff-christmas-bonus/${id}`, { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + getToken() } });
+        if (!res.ok) { const d = await res.json(); errEl.textContent = d.error || 'Delete failed.'; errEl.style.display = 'block'; return; }
+        loadChristmasBonus();
+      } catch (err) {
+        errEl.textContent = 'Network error.'; errEl.style.display = 'block';
+      }
+    }
+
+    function openXmasEdit(id) {
+      const r = (window._xmasRecordMap || {})[id];
+      if (!r) return;
+      document.getElementById('xmasEditId').value           = r.id;
+      document.getElementById('xmasEditAmtPledged').value   = r.amt_pledged;
+      document.getElementById('xmasEditAmtRedeemed').value  = r.amt_redeemed;
+      document.getElementById('xmasEditDateRedeemed').value = r.date_redeemed ? r.date_redeemed.split('T')[0] : '';
+      document.getElementById('xmasEditStatus').value       = r.status;
+      document.getElementById('xmasEditNotes').value        = r.notes || '';
+      const editSel = document.getElementById('xmasEditMember');
+      editSel.innerHTML = document.getElementById('xmasMember').innerHTML;
+      editSel.value = r.user_id || '';
+      document.getElementById('xmasEditError').style.display   = 'none';
+      document.getElementById('xmasEditSuccess').style.display = 'none';
+      document.getElementById('xmasEditModal').style.display   = 'flex';
+    }
+
+    function closeXmasEdit() {
+      document.getElementById('xmasEditModal').style.display = 'none';
+    }
+
+    async function saveXmasEdit() {
+      const errEl = document.getElementById('xmasEditError');
+      const sucEl = document.getElementById('xmasEditSuccess');
+      errEl.style.display = 'none'; sucEl.style.display = 'none';
+
+      const id           = document.getElementById('xmasEditId').value;
+      const sel          = document.getElementById('xmasEditMember');
+      const userId       = sel.value ? parseInt(sel.value) : null;
+      const memberName   = sel.value ? sel.options[sel.selectedIndex].textContent.trim() : '';
+      const amtPledged   = document.getElementById('xmasEditAmtPledged').value;
+      const amtRedeemed  = document.getElementById('xmasEditAmtRedeemed').value;
+      const dateRedeemed = document.getElementById('xmasEditDateRedeemed').value;
+      const status       = document.getElementById('xmasEditStatus').value;
+      const notes        = document.getElementById('xmasEditNotes').value.trim();
+
+      if (!userId || !amtPledged) {
+        errEl.textContent = 'Member and pledged amount are required.'; errEl.style.display = 'block'; return;
+      }
+
+      try {
+        const res = await fetch(`/api/admin/ugbeka-staff-christmas-bonus/${id}`, {
+          method: 'PUT',
+          headers: { 'Authorization': 'Bearer ' + getToken(), 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId, memberName, amtPledged: parseFloat(amtPledged), amtRedeemed: parseFloat(amtRedeemed || 0), dateRedeemed: dateRedeemed || null, status, notes: notes || null }),
+        });
+        const data = await res.json();
+        if (!res.ok) { errEl.textContent = data.error || 'Save failed.'; errEl.style.display = 'block'; return; }
+        sucEl.textContent = status === 'paid' ? 'Record updated. Receipt emailed & SMS sent to member.' : 'Record updated.';
+        sucEl.style.display = 'block';
+        loadChristmasBonus();
+        setTimeout(() => { closeXmasEdit(); }, 1800);
       } catch (err) {
         errEl.textContent = 'Network error.'; errEl.style.display = 'block';
       }
