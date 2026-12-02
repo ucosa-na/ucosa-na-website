@@ -2726,12 +2726,19 @@
             <label for="xmasMember">Member <span style="color:#e63946;">*</span></label>
             <select id="xmasMember"><option value="">— Choose member —</option></select>
           </div>
+          <div class="form-group" style="max-width:120px;">
+            <label for="xmasCurrency">Currency</label>
+            <select id="xmasCurrency">
+              <option value="NGN">&#8358; NGN</option>
+              <option value="USD">$ USD</option>
+            </select>
+          </div>
           <div class="form-group" style="max-width:180px;">
-            <label for="xmasAmtPledged">Amt-Pledged (&#8358;) <span style="color:#e63946;">*</span></label>
+            <label for="xmasAmtPledged">Amt-Pledged <span style="color:#e63946;">*</span></label>
             <input type="number" id="xmasAmtPledged" placeholder="0.00" min="0" step="0.01" />
           </div>
           <div class="form-group" style="max-width:180px;">
-            <label for="xmasAmtRedeemed">Redeemed (&#8358;)</label>
+            <label for="xmasAmtRedeemed">Redeemed</label>
             <input type="number" id="xmasAmtRedeemed" placeholder="0.00" min="0" step="0.01" />
           </div>
           <div class="form-group" style="max-width:160px;">
@@ -2941,12 +2948,19 @@
           <label for="xmasEditMember">Member</label>
           <select id="xmasEditMember"></select>
         </div>
+        <div class="form-group" style="max-width:120px;">
+          <label for="xmasEditCurrency">Currency</label>
+          <select id="xmasEditCurrency">
+            <option value="NGN">&#8358; NGN</option>
+            <option value="USD">$ USD</option>
+          </select>
+        </div>
         <div class="form-group" style="max-width:180px;">
-          <label for="xmasEditAmtPledged">Amt-Pledged (&#8358;)</label>
+          <label for="xmasEditAmtPledged">Amt-Pledged</label>
           <input type="number" id="xmasEditAmtPledged" min="0" step="0.01" />
         </div>
         <div class="form-group" style="max-width:180px;">
-          <label for="xmasEditAmtRedeemed">Redeemed (&#8358;)</label>
+          <label for="xmasEditAmtRedeemed">Redeemed</label>
           <input type="number" id="xmasEditAmtRedeemed" min="0" step="0.01" />
         </div>
         <div class="form-group" style="max-width:160px;">
@@ -7307,11 +7321,19 @@
       const badge = s => ({ pending: '#f59e0b', partial: '#3b82f6', paid: '#22c55e' }[s] || '#aaa');
       window._xmasRecordMap = {};
       filtered.forEach(r => { window._xmasRecordMap[r.id] = r; });
-      tbody.innerHTML = filtered.map(r => `
+      tbody.innerHTML = filtered.map(r => {
+        const isUsd = (r.currency || 'NGN') === 'USD';
+        const fmtPledged  = isUsd
+          ? `$${(parseFloat(r.amt_pledged)  / 1440).toLocaleString('en-US', { minimumFractionDigits: 2 })} <span style="font-size:12px;color:#888;">(&#8358;${parseFloat(r.amt_pledged).toLocaleString('en-NG',  { minimumFractionDigits: 2 })})</span>`
+          : `&#8358;${parseFloat(r.amt_pledged).toLocaleString('en-NG',  { minimumFractionDigits: 2 })}`;
+        const fmtRedeemed = isUsd
+          ? `$${(parseFloat(r.amt_redeemed) / 1440).toLocaleString('en-US', { minimumFractionDigits: 2 })} <span style="font-size:12px;color:#888;">(&#8358;${parseFloat(r.amt_redeemed).toLocaleString('en-NG', { minimumFractionDigits: 2 })})</span>`
+          : `&#8358;${parseFloat(r.amt_redeemed).toLocaleString('en-NG', { minimumFractionDigits: 2 })}`;
+        return `
         <tr>
           <td><strong>${escapeHtml(r.member_name)}</strong></td>
-          <td style="font-weight:700;">&#8358;${parseFloat(r.amt_pledged).toLocaleString('en-NG', { minimumFractionDigits: 2 })}</td>
-          <td style="color:#2e7d32;font-weight:700;">&#8358;${parseFloat(r.amt_redeemed).toLocaleString('en-NG', { minimumFractionDigits: 2 })}</td>
+          <td style="font-weight:700;">${fmtPledged}</td>
+          <td style="color:#2e7d32;font-weight:700;">${fmtRedeemed}</td>
           <td>${r.date_redeemed ? new Date(r.date_redeemed).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '—'}</td>
           <td><span style="background:${badge(r.status)};color:#fff;border-radius:12px;padding:2px 10px;font-size:13px;font-weight:600;">${r.status.charAt(0).toUpperCase() + r.status.slice(1)}</span></td>
           <td>${r.notes ? escapeHtml(r.notes) : '—'}</td>
@@ -7320,7 +7342,7 @@
             <button class="btn-sm" style="background:#c8a96e;color:white;" onclick="openXmasEdit(${r.id})">Edit</button>
             <button class="btn-sm btn-danger" onclick="deleteXmasBonus(${r.id})">Delete</button>
           </td>
-        </tr>`).join('');
+        </tr>`; }).join('');
       const totalPledged  = filtered.reduce((s, r) => s + parseFloat(r.amt_pledged  || 0), 0);
       const totalRedeemed = filtered.reduce((s, r) => s + parseFloat(r.amt_redeemed || 0), 0);
       tfoot.innerHTML = `
@@ -7345,6 +7367,7 @@
       const dateRedeemed = document.getElementById('xmasDateRedeemed').value;
       const status       = document.getElementById('xmasStatus').value;
       const notes        = document.getElementById('xmasNotes').value.trim();
+      const currency     = document.getElementById('xmasCurrency').value;
 
       if (!userId || !amtPledged) {
         errEl.textContent = 'Member and pledged amount are required.'; errEl.style.display = 'block'; return;
@@ -7356,14 +7379,15 @@
         const res = await fetch('/api/admin/ugbeka-staff-christmas-bonus', {
           method: 'POST',
           headers: { 'Authorization': 'Bearer ' + getToken(), 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId, memberName, amtPledged: parseFloat(amtPledged), amtRedeemed: parseFloat(amtRedeemed || 0), dateRedeemed: dateRedeemed || null, status, notes: notes || null }),
+          body: JSON.stringify({ userId, memberName, amtPledged: parseFloat(amtPledged), amtRedeemed: parseFloat(amtRedeemed || 0), dateRedeemed: dateRedeemed || null, status, notes: notes || null, currency }),
         });
         const data = await res.json();
         if (!res.ok) { errEl.textContent = data.error || 'Save failed.'; errEl.style.display = 'block'; return; }
         sucEl.textContent = 'Record added successfully.'; sucEl.style.display = 'block';
         ['xmasAmtPledged', 'xmasAmtRedeemed', 'xmasDateRedeemed', 'xmasNotes'].forEach(id => { document.getElementById(id).value = ''; });
-        document.getElementById('xmasMember').value = '';
-        document.getElementById('xmasStatus').value = 'pending';
+        document.getElementById('xmasMember').value  = '';
+        document.getElementById('xmasStatus').value  = 'pending';
+        document.getElementById('xmasCurrency').value = 'NGN';
         loadChristmasBonus();
         setTimeout(() => { sucEl.style.display = 'none'; }, 3000);
       } catch (err) {
@@ -7387,9 +7411,11 @@
     function openXmasEdit(id) {
       const r = (window._xmasRecordMap || {})[id];
       if (!r) return;
+      const isUsd = (r.currency || 'NGN') === 'USD';
       document.getElementById('xmasEditId').value           = r.id;
-      document.getElementById('xmasEditAmtPledged').value   = r.amt_pledged;
-      document.getElementById('xmasEditAmtRedeemed').value  = r.amt_redeemed;
+      document.getElementById('xmasEditCurrency').value     = r.currency || 'NGN';
+      document.getElementById('xmasEditAmtPledged').value   = isUsd ? (parseFloat(r.amt_pledged)  / 1440).toFixed(2) : r.amt_pledged;
+      document.getElementById('xmasEditAmtRedeemed').value  = isUsd ? (parseFloat(r.amt_redeemed) / 1440).toFixed(2) : r.amt_redeemed;
       document.getElementById('xmasEditDateRedeemed').value = r.date_redeemed ? r.date_redeemed.split('T')[0] : '';
       document.getElementById('xmasEditStatus').value       = r.status;
       document.getElementById('xmasEditNotes').value        = r.notes || '';
@@ -7419,6 +7445,7 @@
       const dateRedeemed = document.getElementById('xmasEditDateRedeemed').value;
       const status       = document.getElementById('xmasEditStatus').value;
       const notes        = document.getElementById('xmasEditNotes').value.trim();
+      const currency     = document.getElementById('xmasEditCurrency').value;
 
       if (!userId || !amtPledged) {
         errEl.textContent = 'Member and pledged amount are required.'; errEl.style.display = 'block'; return;
@@ -7428,7 +7455,7 @@
         const res = await fetch(`/api/admin/ugbeka-staff-christmas-bonus/${id}`, {
           method: 'PUT',
           headers: { 'Authorization': 'Bearer ' + getToken(), 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId, memberName, amtPledged: parseFloat(amtPledged), amtRedeemed: parseFloat(amtRedeemed || 0), dateRedeemed: dateRedeemed || null, status, notes: notes || null }),
+          body: JSON.stringify({ userId, memberName, amtPledged: parseFloat(amtPledged), amtRedeemed: parseFloat(amtRedeemed || 0), dateRedeemed: dateRedeemed || null, status, notes: notes || null, currency }),
         });
         const data = await res.json();
         if (!res.ok) { errEl.textContent = data.error || 'Save failed.'; errEl.style.display = 'block'; return; }
