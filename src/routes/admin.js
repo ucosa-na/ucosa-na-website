@@ -4035,13 +4035,24 @@ router.delete('/computer-teacher-salary/:id', finOrAdmin, async (req, res) => {
 
 // ── Ugbeka Staff Christmas Bonus ─────────────────────────────────────────────
 
-async function sendChristmasBonusPledgeNotification(userId, amtPledged, recordId) {
+const USD_TO_NGN = 1440;
+
+async function sendChristmasBonusPledgeNotification(userId, amtPledgedNgn, recordId, currency = 'NGN') {
   if (!userId) return;
   const { rows: member } = await pool.query('SELECT full_name, email, phone FROM users WHERE id=$1', [userId]);
   if (!member.length) return;
   const { full_name, email, phone } = member[0];
   const normalizedPhone = phone ? normalizePhone(phone) : null;
-  const amountNaira = parseFloat(amtPledged);
+  const amountNaira = parseFloat(amtPledgedNgn);
+  const isUsd = currency === 'USD';
+  const usdAmt = isUsd ? (amountNaira / USD_TO_NGN) : null;
+  const usdStr = isUsd ? `$${usdAmt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : null;
+  const pledgeDisplay = isUsd
+    ? `<strong>${usdStr}</strong> <span style="color:#666;font-size:13px;">(&#8358;${amountNaira.toLocaleString('en-NG', { minimumFractionDigits: 2 })} at $1 = &#8358;${USD_TO_NGN.toLocaleString()})</span>`
+    : `<strong>&#8358;${amountNaira.toLocaleString('en-NG', { minimumFractionDigits: 2 })}</strong>`;
+  const smsPledgeStr = isUsd
+    ? `${usdStr} (NGN ${amountNaira.toLocaleString('en-NG')})`
+    : `NGN ${amountNaira.toLocaleString('en-NG')}`;
 
   if (email) {
     sendEmail({
@@ -4056,7 +4067,7 @@ async function sendChristmasBonusPledgeNotification(userId, amtPledged, recordId
           </div>
           <div style="background:#f9f9f9;padding:28px 32px;border-radius:0 0 10px 10px;">
             <p>Dear <strong>${full_name}</strong>,</p>
-            <p>Thank you for your generous pledge toward the <strong>Ugbeka Staff Christmas Bonus</strong>. Your pledge of <strong>&#8358;${amountNaira.toLocaleString('en-NG', { minimumFractionDigits: 2 })}</strong> has been recorded.</p>
+            <p>Thank you for your generous pledge of ${pledgeDisplay} toward the <strong>Ugbeka Staff Christmas Bonus</strong>. Your pledge has been recorded.</p>
             <p>We kindly remind you to redeem your pledge using any of the payment options below:</p>
             <table style="width:100%;border-collapse:collapse;margin:16px 0;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,0.08);">
               <thead><tr style="background:#1a1a2e;color:#fff;">
@@ -4090,14 +4101,14 @@ async function sendChristmasBonusPledgeNotification(userId, amtPledged, recordId
 
   if (normalizedPhone) {
     sendSMS(normalizedPhone,
-      `Dear ${full_name}, thank you for your pledge of NGN ${amountNaira.toLocaleString('en-NG')} toward the Ugbeka Staff Christmas Bonus. To redeem: Naira transfer to Osatohanmwen Gloria Obakpolor Sule, Sterling Bank, Acct: 0027219075. Dollar (Zelle): osatosule@yahoo.com — UCOSA-NA`
+      `Dear ${full_name}, thank you for your pledge of ${smsPledgeStr} toward the Ugbeka Staff Christmas Bonus. To redeem: Naira transfer to Osatohanmwen Gloria Obakpolor Sule, Sterling Bank, Acct: 0027219075. Dollar (Zelle): osatosule@yahoo.com — UCOSA-NA`
     ).catch(err => log.error(`Christmas bonus pledge SMS failed for ${normalizedPhone}: ${err.message}`));
   }
 
   log.info(`Christmas bonus pledge notification sent to ${full_name} (${email}) for record ${recordId}`);
 }
 
-async function sendChristmasBonusReceipt(userId, amtRedeemed, amtPledged, recordId) {
+async function sendChristmasBonusReceipt(userId, amtRedeemed, amtPledged, recordId, currency = 'NGN') {
   if (!userId) return;
   const { rows: member } = await pool.query('SELECT full_name, email, phone FROM users WHERE id=$1', [userId]);
   if (!member.length) return;
@@ -4105,6 +4116,15 @@ async function sendChristmasBonusReceipt(userId, amtRedeemed, amtPledged, record
   const normalizedPhone = phone ? normalizePhone(phone) : null;
   const ref = `XMAS-${recordId}-${Date.now()}`;
   const amountNaira = parseFloat(amtRedeemed || amtPledged);
+  const isUsd = currency === 'USD';
+  const usdAmt = isUsd ? (amountNaira / USD_TO_NGN) : null;
+  const usdStr = isUsd ? `$${usdAmt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : null;
+  const amountDisplay = isUsd
+    ? `${usdStr} <span style="color:#666;font-size:13px;">(&#8358;${amountNaira.toLocaleString('en-NG', { minimumFractionDigits: 2 })})</span>`
+    : `&#8358;${amountNaira.toLocaleString('en-NG', { minimumFractionDigits: 2 })}`;
+  const smsAmtStr = isUsd
+    ? `${usdStr} (NGN ${amountNaira.toLocaleString('en-NG')})`
+    : `NGN ${amountNaira.toLocaleString('en-NG')}`;
 
   if (email) {
     sendEmail({
@@ -4126,11 +4146,11 @@ async function sendChristmasBonusReceipt(userId, amtRedeemed, amtPledged, record
                 <th style="padding:10px 12px;text-align:left;">Amount</th>
               </tr></thead>
               <tbody>
-                <tr><td style="padding:6px 12px;">Ugbeka Staff Christmas Bonus Contribution</td><td style="padding:6px 12px;font-weight:700;color:#1b5e20;">&#8358;${amountNaira.toLocaleString('en-NG', { minimumFractionDigits: 2 })}</td></tr>
+                <tr><td style="padding:6px 12px;">Ugbeka Staff Christmas Bonus Contribution</td><td style="padding:6px 12px;font-weight:700;color:#1b5e20;">${amountDisplay}</td></tr>
               </tbody>
               <tfoot><tr style="border-top:2px solid #eee;">
                 <td style="padding:10px 12px;font-weight:700;">Total</td>
-                <td style="padding:10px 12px;font-weight:700;color:#1b5e20;">&#8358;${amountNaira.toLocaleString('en-NG', { minimumFractionDigits: 2 })}</td>
+                <td style="padding:10px 12px;font-weight:700;color:#1b5e20;">${amountDisplay}</td>
               </tr></tfoot>
             </table>
             <p style="font-size:13px;color:#888;">Reference: ${ref}</p>
@@ -4145,18 +4165,18 @@ async function sendChristmasBonusReceipt(userId, amtRedeemed, amtPledged, record
 
   if (normalizedPhone) {
     sendSMS(normalizedPhone,
-      `Dear ${full_name}, your Ugbeka Staff Christmas Bonus contribution of NGN ${amountNaira.toLocaleString('en-NG')} has been received and marked as Paid. Ref: ${ref}. Thank you — UCOSA-NA`
+      `Dear ${full_name}, your Ugbeka Staff Christmas Bonus contribution of ${smsAmtStr} has been received and marked as Paid. Ref: ${ref}. Thank you — UCOSA-NA`
     ).catch(err => log.error(`Christmas bonus receipt SMS failed for ${normalizedPhone}: ${err.message}`));
   }
 
-  log.info(`Christmas bonus receipt sent to ${full_name} (${email}) for record ${recordId}`);
+  log.info(`Christmas bonus receipt sent to ${full_name} (email: ${email}, phone: ${normalizedPhone}) for record ${recordId}`);
 }
 
 router.get('/ugbeka-staff-christmas-bonus', finOrAdmin, async (req, res) => {
   try {
     const { rows } = await pool.query(`
       SELECT cb.id, cb.user_id, cb.member_name, cb.amt_pledged, cb.amt_redeemed,
-             cb.date_redeemed, cb.status, cb.notes, cb.created_at,
+             cb.date_redeemed, cb.status, cb.notes, cb.created_at, cb.currency,
              rb.full_name AS recorded_by_name
       FROM ugbeka_staff_christmas_bonus cb
       LEFT JOIN users rb ON rb.id = cb.recorded_by
@@ -4169,21 +4189,24 @@ router.get('/ugbeka-staff-christmas-bonus', finOrAdmin, async (req, res) => {
 });
 
 router.post('/ugbeka-staff-christmas-bonus', finOrAdmin, async (req, res) => {
-  const { userId, memberName, amtPledged, amtRedeemed, dateRedeemed, status, notes } = req.body;
+  const { userId, memberName, amtPledged, amtRedeemed, dateRedeemed, status, notes, currency = 'NGN' } = req.body;
   if (!memberName || amtPledged === undefined) {
     return res.status(400).json({ error: 'Member and pledged amount are required.' });
   }
+  const isUsd = currency === 'USD';
+  const amtPledgedNgn  = isUsd ? parseFloat(amtPledged) * USD_TO_NGN  : parseFloat(amtPledged);
+  const amtRedeemedNgn = isUsd ? parseFloat(amtRedeemed || 0) * USD_TO_NGN : parseFloat(amtRedeemed || 0);
   try {
     const { rows } = await pool.query(
-      `INSERT INTO ugbeka_staff_christmas_bonus (user_id, member_name, amt_pledged, amt_redeemed, date_redeemed, status, notes, recorded_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-      [userId || null, memberName, parseFloat(amtPledged), parseFloat(amtRedeemed || 0), dateRedeemed || null, status || 'pending', notes || null, req.user.id]
+      `INSERT INTO ugbeka_staff_christmas_bonus (user_id, member_name, amt_pledged, amt_redeemed, date_redeemed, status, notes, recorded_by, currency)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+      [userId || null, memberName, amtPledgedNgn, amtRedeemedNgn, dateRedeemed || null, status || 'pending', notes || null, req.user.id, currency]
     );
     const newId = rows[0].id;
     if (status === 'paid' && userId) {
-      sendChristmasBonusReceipt(userId, amtRedeemed, amtPledged, newId).catch(err => log.error(`Christmas bonus receipt error: ${err.message}`));
+      sendChristmasBonusReceipt(userId, amtRedeemedNgn, amtPledgedNgn, newId, currency).catch(err => log.error(`Christmas bonus receipt error: ${err.message}`));
     } else if ((status === 'pending' || status === 'partial') && userId) {
-      sendChristmasBonusPledgeNotification(userId, amtPledged, newId).catch(err => log.error(`Christmas bonus pledge notification error: ${err.message}`));
+      sendChristmasBonusPledgeNotification(userId, amtPledgedNgn, newId, currency).catch(err => log.error(`Christmas bonus pledge notification error: ${err.message}`));
     }
     res.json({ ok: true, id: newId });
   } catch (err) {
@@ -4192,25 +4215,29 @@ router.post('/ugbeka-staff-christmas-bonus', finOrAdmin, async (req, res) => {
 });
 
 router.put('/ugbeka-staff-christmas-bonus/:id', finOrAdmin, async (req, res) => {
-  const { userId, memberName, amtPledged, amtRedeemed, dateRedeemed, status, notes } = req.body;
+  const { userId, memberName, amtPledged, amtRedeemed, dateRedeemed, status, notes, currency } = req.body;
   if (!memberName || amtPledged === undefined) {
     return res.status(400).json({ error: 'Member and pledged amount are required.' });
   }
   try {
-    const { rows: prev } = await pool.query('SELECT status FROM ugbeka_staff_christmas_bonus WHERE id=$1', [req.params.id]);
+    const { rows: prev } = await pool.query('SELECT status, currency FROM ugbeka_staff_christmas_bonus WHERE id=$1', [req.params.id]);
     if (!prev.length) return res.status(404).json({ error: 'Record not found.' });
-    const prevStatus = prev[0].status;
+    const prevStatus   = prev[0].status;
+    const newCurrency  = currency || prev[0].currency || 'NGN';
+    const isUsd        = newCurrency === 'USD';
+    const amtPledgedNgn  = isUsd ? parseFloat(amtPledged) * USD_TO_NGN  : parseFloat(amtPledged);
+    const amtRedeemedNgn = isUsd ? parseFloat(amtRedeemed || 0) * USD_TO_NGN : parseFloat(amtRedeemed || 0);
 
     const { rowCount } = await pool.query(
       `UPDATE ugbeka_staff_christmas_bonus
-       SET user_id=$1, member_name=$2, amt_pledged=$3, amt_redeemed=$4, date_redeemed=$5, status=$6, notes=$7, updated_at=NOW()
-       WHERE id=$8`,
-      [userId || null, memberName, parseFloat(amtPledged), parseFloat(amtRedeemed || 0), dateRedeemed || null, status || 'pending', notes || null, req.params.id]
+       SET user_id=$1, member_name=$2, amt_pledged=$3, amt_redeemed=$4, date_redeemed=$5, status=$6, notes=$7, currency=$8, updated_at=NOW()
+       WHERE id=$9`,
+      [userId || null, memberName, amtPledgedNgn, amtRedeemedNgn, dateRedeemed || null, status || 'pending', notes || null, newCurrency, req.params.id]
     );
     if (!rowCount) return res.status(404).json({ error: 'Record not found.' });
 
     if (status === 'paid' && prevStatus !== 'paid' && userId) {
-      sendChristmasBonusReceipt(userId, amtRedeemed, amtPledged, req.params.id).catch(err => log.error(`Christmas bonus receipt error: ${err.message}`));
+      sendChristmasBonusReceipt(userId, amtRedeemedNgn, amtPledgedNgn, req.params.id, newCurrency).catch(err => log.error(`Christmas bonus receipt error: ${err.message}`));
     }
 
     res.json({ ok: true });
