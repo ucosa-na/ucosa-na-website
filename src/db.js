@@ -414,6 +414,8 @@ pool.query(`
     ALTER TABLE ugbeka_staff_christmas_bonus ADD CONSTRAINT ugbeka_staff_christmas_bonus_status_check CHECK (status IN ('pending','partial','paid'));
   `)
 ).then(() =>
+  pool.query(`ALTER TABLE ugbeka_staff_christmas_bonus ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'NGN';`)
+).then(() =>
   pool.query(`
     CREATE TABLE IF NOT EXISTS former_members (
       id          SERIAL PRIMARY KEY,
