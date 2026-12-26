@@ -654,6 +654,12 @@ async function checkGeneralMeetingDayReminders() {
     const month  = etNow.getMonth();
     const today  = new Date(year, month, etNow.getDate());
 
+    // December 2026 meeting cancelled — suppress all day reminders
+    if (year === 2026 && month === 11) {
+      log.info('General meeting day check: December 2026 meeting cancelled — skipping reminders');
+      return;
+    }
+
     // Special case: October 2026 general meeting postponed to November 1, 2026
     const meetingDate = (year === 2026 && month === 9)
       ? new Date(Date.UTC(2026, 10, 1, 12, 0, 0))
@@ -680,6 +686,12 @@ async function checkGeneralMeetingHourReminder() {
     const year   = etNow.getFullYear();
     const month  = etNow.getMonth();
     const today  = new Date(year, month, etNow.getDate());
+
+    // December 2026 meeting cancelled — suppress 1-hour reminder
+    if (year === 2026 && month === 11) {
+      log.info('General meeting hour check: December 2026 meeting cancelled — skipping reminder');
+      return;
+    }
 
     // Special case: October 2026 general meeting postponed to November 1, 2026 (a Sunday)
     const meetingDate = (year === 2026 && month === 10 && etNow.getDate() === 1)
@@ -962,7 +974,7 @@ async function sendChristmasBonusPledgeReminders() {
   let records;
   try {
     const { rows } = await pool.query(`
-      SELECT cb.id, cb.member_name, cb.amt_pledged, cb.amt_redeemed, cb.status,
+      SELECT cb.id, cb.member_name, cb.amt_pledged, cb.amt_redeemed, cb.status, cb.currency,
              u.email, COALESCE(p.phone, u.phone) AS phone
       FROM ugbeka_staff_christmas_bonus cb
       JOIN users u ON u.id = cb.user_id
@@ -990,6 +1002,13 @@ async function sendChristmasBonusPledgeReminders() {
     const redeemed    = parseFloat(r.amt_redeemed || 0);
     const balance     = pledged - redeemed;
     const statusLabel = r.status === 'partial' ? 'Partial' : 'Pending';
+    const isUsd       = r.currency === 'USD';
+    const fmt         = (ngn) => isUsd
+      ? `$${(ngn / 1440).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span style="color:#666;font-size:12px;">(&#8358;${ngn.toLocaleString('en-NG', { minimumFractionDigits: 2 })})</span>`
+      : `&#8358;${ngn.toLocaleString('en-NG', { minimumFractionDigits: 2 })}`;
+    const fmtSms      = (ngn) => isUsd
+      ? `$${(ngn / 1440).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (NGN ${ngn.toLocaleString('en-NG')})`
+      : `NGN ${ngn.toLocaleString('en-NG')}`;
 
     if (r.email) {
       try {
@@ -1012,9 +1031,9 @@ async function sendChristmasBonusPledgeReminders() {
                     <th style="padding:10px 12px;text-align:left;">Amount</th>
                   </tr></thead>
                   <tbody>
-                    <tr><td style="padding:8px 12px;">Amount Pledged</td><td style="padding:8px 12px;">&#8358;${pledged.toLocaleString('en-NG', { minimumFractionDigits: 2 })}</td></tr>
-                    <tr style="background:#f4f4f4;"><td style="padding:8px 12px;">Amount Redeemed</td><td style="padding:8px 12px;">&#8358;${redeemed.toLocaleString('en-NG', { minimumFractionDigits: 2 })}</td></tr>
-                    <tr><td style="padding:8px 12px;font-weight:700;">Balance Due</td><td style="padding:8px 12px;font-weight:700;color:#b71c1c;">&#8358;${balance.toLocaleString('en-NG', { minimumFractionDigits: 2 })}</td></tr>
+                    <tr><td style="padding:8px 12px;">Amount Pledged</td><td style="padding:8px 12px;">${fmt(pledged)}</td></tr>
+                    <tr style="background:#f4f4f4;"><td style="padding:8px 12px;">Amount Redeemed</td><td style="padding:8px 12px;">${fmt(redeemed)}</td></tr>
+                    <tr><td style="padding:8px 12px;font-weight:700;">Balance Due</td><td style="padding:8px 12px;font-weight:700;color:#b71c1c;">${fmt(balance)}</td></tr>
                     <tr style="background:#f4f4f4;"><td style="padding:8px 12px;">Status</td><td style="padding:8px 12px;">${statusLabel}</td></tr>
                   </tbody>
                 </table>
@@ -1045,7 +1064,7 @@ async function sendChristmasBonusPledgeReminders() {
     if (r.phone) {
       try {
         await sendSMS(r.phone,
-          `Dear ${r.member_name}, this is a reminder that your Ugbeka Staff Christmas Bonus pledge of NGN ${pledged.toLocaleString('en-NG')} has a balance of NGN ${balance.toLocaleString('en-NG')} (${statusLabel}). To redeem: Naira transfer to Osatohanmwen Gloria Obakpolor Sule, Sterling Bank, Acct: 0027219075. Dollar (Zelle): osatosule@yahoo.com — UCOSA-NA`
+          `Dear ${r.member_name}, this is a reminder that your Ugbeka Staff Christmas Bonus pledge of ${fmtSms(pledged)} has a balance of ${fmtSms(balance)} (${statusLabel}). To redeem: Naira transfer to Osatohanmwen Gloria Obakpolor Sule, Sterling Bank, Acct: 0027219075. Dollar (Zelle): osatosule@yahoo.com — UCOSA-NA`
         );
         smsCount++;
       } catch (err) {
@@ -1057,49 +1076,6 @@ async function sendChristmasBonusPledgeReminders() {
 
   log.info(`Christmas bonus pledge reminder: dispatched — ${emailCount} email(s), ${smsCount} SMS(es)`);
 }
-
-// ── One-Time: October 2026 General Meeting Postponement Notice ────────────────
-
-async function sendPostponementNotice() {
-  const nov1 = new Date(Date.UTC(2026, 10, 1, 12, 0, 0)); // November 1, 2026
-  log.info('Scheduler: sending October 2026 meeting postponement notice to all members');
-  await sendGeneralMeetingNotices(nov1, 'postponed');
-}
-
-// ── Register cron jobs ────────────────────────────────────────────────────────
-
-// January 1st at 00:01 AM — populate annual dues records for all active members
-cron.schedule('1 0 1 1 *', populateAnnualDues, { timezone: 'America/New_York' });
-
-// May 2nd at 9:00 AM — 30-day advance reminder (30 days before June 1)
-cron.schedule('0 9 2 5 *', sendAdvanceReminders, { timezone: 'America/New_York' });
-
-// June 1st at 9:00 AM — due date reminder
-cron.schedule('0 9 1 6 *', sendDueDateReminders, { timezone: 'America/New_York' });
-
-// Daily at 8:00 AM — 90-day inactivity reminder
-cron.schedule('0 8 * * *', sendInactivityReminders, { timezone: 'America/New_York' });
-
-// 1st of every month at 9:00 AM — birthday emails
-cron.schedule('0 9 1 * *', sendBirthdayEmails, { timezone: 'America/New_York' });
-
-// January 1st at 9:00 AM — endowment enrollment open (2027+)
-cron.schedule('0 9 1 1 *', sendEnrollmentOpenNotifications, { timezone: 'America/New_York' });
-
-// June 14th at 9:00 AM — endowment enrollment open (2026 special window)
-cron.schedule('0 9 14 6 *', sendEnrollmentOpenNotifications, { timezone: 'America/New_York' });
-
-// Daily at 9:00 AM ET — check for general meeting 7-day invite / 3-day / 1-day reminders
-cron.schedule('0 9 * * *', checkGeneralMeetingDayReminders, { timezone: 'America/New_York' });
-
-// Every Sunday at 4:00 PM ET — 1-hour notice before 5:00 PM general meeting
-cron.schedule('0 16 * * 0', checkGeneralMeetingHourReminder, { timezone: 'America/New_York' });
-
-// Daily at 10:00 AM ET — send "We Miss You" invites to pending former members (60-day interval)
-cron.schedule('0 10 * * *', sendFormerMemberInvites, { timezone: 'America/New_York' });
-
-// Every Sunday at 9:00 AM ET — CTS pledge reminder (only fires on the last Sunday of the month)
-cron.schedule('0 9 * * 0', sendCtsPledgeReminders, { timezone: 'America/New_York' });
 
 // Every Sunday at 9:00 AM ET — Christmas bonus pledge reminder (only fires on the last Sunday of the month)
 cron.schedule('0 9 * * 0', sendChristmasBonusPledgeReminders, { timezone: 'America/New_York' });
