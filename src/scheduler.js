@@ -1086,7 +1086,7 @@ module.exports = {
   populateAnnualDues, sendAdvanceReminders, sendDueDateReminders,
   sendInactivityReminders, sendBirthdayEmails, sendEnrollmentOpenNotifications,
   checkGeneralMeetingDayReminders, checkGeneralMeetingHourReminder,
-  sendFormerMemberInvites, sendCtsPledgeReminders, sendChristmasBonusPledgeReminders, sendPostponementNotice,
+  sendFormerMemberInvites, sendCtsPledgeReminders, sendChristmasBonusPledgeReminders,
   // Exported for test endpoints in admin.js
   duesReminderHtml, zoomMeetingBlock, generalMeetingHtml, fmtMeetingDate, getLastSundayOfMonth, sendGeneralMeetingNotices,
 };
